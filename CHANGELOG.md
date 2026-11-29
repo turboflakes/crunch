@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.0] - 2025-11-29
+- fix run payout batch in a separate task
+- update polkadot, kusama and westend chain specs (lightSyncState)
+- relay-chain-kusama/2006000 (updated)
+- asset-hub-kusama/2006000 (updated)
+- people-kusama/2006000 (updated)
+- relay-chain-westend/1026000 (updated)
+- asset-hub-westend/1026000 (updated)
+- people-westend/1026000 (updated)
+
 ## [0.42.0] - 2025-11-24
 - fix retry transactions
 - update polkadot, kusama and westend chain specs (lightSyncState)
