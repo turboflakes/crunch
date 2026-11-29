@@ -25,7 +25,7 @@ use crunch_core::Crunch;
 use crunch_error::CrunchError;
 use crunch_support::SupportedRuntime;
 use log::{error, info, warn};
-use std::{env, result::Result, thread, time};
+use std::{env, result::Result, sync::Arc, thread, time};
 
 fn main() {
     let config = CONFIG.clone();
@@ -122,8 +122,8 @@ fn spawn_and_restart_subscription_on_error() {
         let config = CONFIG.clone();
         let mut n = 1_u32;
         loop {
-            let crunch: Crunch = Crunch::new().await;
-            if let Err(e) = run_and_subscribe_era_paid_events(&crunch).await {
+            let crunch = Arc::new(Crunch::new().await);
+            if let Err(e) = run_and_subscribe_era_paid_events(crunch.clone()).await {
                 match e {
                     CrunchError::SubscriptionFinished
                     | CrunchError::MatrixError(_)
@@ -193,7 +193,9 @@ async fn try_run_batch(crunch: &Crunch) -> Result<(), CrunchError> {
     }
 }
 
-async fn run_and_subscribe_era_paid_events(crunch: &Crunch) -> Result<(), CrunchError> {
+async fn run_and_subscribe_era_paid_events(
+    crunch: Arc<Crunch>,
+) -> Result<(), CrunchError> {
     crunch.validate_genesis().await?;
     match crunch.runtime() {
         SupportedRuntime::Polkadot => {

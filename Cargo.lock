@@ -1139,6 +1139,7 @@ dependencies = [
  "crunch-matrix",
  "crunch-support",
  "env_logger",
+ "futures",
  "hex",
  "log",
  "openssl",

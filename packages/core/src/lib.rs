@@ -20,6 +20,7 @@
 // SOFTWARE.
 //
 pub mod substrate;
+pub mod worker;
 
 use crunch_config::CONFIG;
 use crunch_error::CrunchError;

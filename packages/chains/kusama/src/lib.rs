@@ -26,7 +26,9 @@ use crunch_asset_hub_kusama::{
     try_run_batch_pool_members,
 };
 use crunch_config::CONFIG;
-use crunch_core::{get_keypair_from_seed_file, random_wait, try_fetch_onet_data, Crunch};
+use crunch_core::{
+    get_keypair_from_seed_file, try_fetch_onet_data, worker::Worker, Crunch,
+};
 use crunch_error::CrunchError;
 use crunch_people_kusama::{get_display_name, get_distinct_parent_identites};
 use crunch_relay_chain_kusama::fetch_authorities;
@@ -35,16 +37,28 @@ use crunch_report::{
     Validator, Validators,
 };
 use log::{debug, info, warn};
-use std::{convert::TryInto, result::Result, str::FromStr, thread, time};
+use std::{convert::TryInto, result::Result, str::FromStr, sync::Arc, thread, time};
 use subxt::utils::AccountId32;
 use subxt_signer::sr25519::Keypair;
 
 pub async fn run_and_subscribe_era_paid_events(
-    crunch: &Crunch,
+    crunch: Arc<Crunch>,
 ) -> Result<(), CrunchError> {
     info!("Inspect and `crunch` unclaimed payout rewards");
     // Run once before start subscription
-    try_crunch(crunch).await?;
+    try_crunch(&crunch).await?;
+    // Batches triggered by `EraPaid` run in a separate task so the block stream is
+    // always drained.
+    let mut worker = Worker::new(crunch.clone(), |c| async move { try_crunch(&c).await });
+    let result = subscribe_era_paid_events(&crunch, &mut worker).await;
+    worker.cancel().await;
+    result
+}
+
+async fn subscribe_era_paid_events(
+    crunch: &Crunch,
+    worker: &mut Worker,
+) -> Result<(), CrunchError> {
     let mut latest_block_number_processed: Option<u32> = Some(0);
     info!("Subscribe 'EraPaid' on-chain finalized event");
     let api = crunch
@@ -61,6 +75,9 @@ pub async fn run_and_subscribe_era_paid_events(
 
     let mut block_sub = api.stream_blocks().await?;
     while let Some(block) = block_sub.next().await {
+        // Surface errors from the batch worker so the caller can restart
+        worker.poll_result()?;
+
         // Fetch current runtime version before trying to decode anything
         let current_spec_version = api.at_current_block().await?.spec_version();
 
@@ -81,6 +98,14 @@ pub async fn run_and_subscribe_era_paid_events(
                 let e: subxt::Error = e.into();
                 if e.is_disconnected_will_reconnect() {
                     warn!("The RPC connection was dropped will try to reconnect.");
+                    continue;
+                }
+                // The node no longer tracks the pinned blocks of this subscription
+                // (-32801 Invalid block hash). Resubscribe, any missed blocks are
+                // processed by the catch-up logic below.
+                if is_invalid_block_hash_error(&e) {
+                    warn!("Block stream lost its pinned blocks ({e}), resubscribing.");
+                    block_sub = api.stream_blocks().await?;
                     continue;
                 }
                 return Err(e.into());
@@ -109,10 +134,7 @@ pub async fn run_and_subscribe_era_paid_events(
                         if let Some(_event) =
                             events.find_first::<EraPaid>().transpose()?
                         {
-                            let wait: u64 = random_wait(240);
-                            info!("Waiting {} seconds before run batch", wait);
-                            thread::sleep(time::Duration::from_secs(wait));
-                            try_crunch(crunch).await?;
+                            worker.trigger()?;
                         }
                     }
                 }
@@ -125,10 +147,7 @@ pub async fn run_and_subscribe_era_paid_events(
 
         // Event --> staking::EraPaid
         if let Some(_event) = events.find_first::<EraPaid>().transpose()? {
-            let wait: u64 = random_wait(240);
-            info!("Waiting {} seconds before run batch", wait);
-            thread::sleep(time::Duration::from_secs(wait));
-            try_crunch(crunch).await?;
+            worker.trigger()?;
         }
 
         // Event --> system::CodeUpdated
@@ -143,6 +162,11 @@ pub async fn run_and_subscribe_era_paid_events(
     }
     // If subscription has closed for some reason await and subscribe again
     Err(CrunchError::SubscriptionFinished)
+}
+
+fn is_invalid_block_hash_error(e: &subxt::Error) -> bool {
+    let msg = e.to_string();
+    msg.contains("-32801") || msg.contains("Invalid block hash")
 }
 
 async fn collect_validators_data(

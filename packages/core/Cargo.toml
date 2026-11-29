@@ -16,6 +16,7 @@ crunch-error = { path = "../error" }
 async-std = { workspace = true }
 codec = { workspace = true }
 env_logger = { workspace = true }
+futures = { workspace = true }
 hex = { workspace = true }
 log = { workspace = true }
 scale-info = { workspace = true }
