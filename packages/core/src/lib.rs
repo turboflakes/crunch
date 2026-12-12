@@ -640,7 +640,6 @@ pub struct OnetData {
     pub grade: String,
     pub authority_inclusion: f64,
     pub para_authority_inclusion: f64,
-    pub sessions: Vec<u32>,
 }
 
 pub async fn try_fetch_onet_data(
