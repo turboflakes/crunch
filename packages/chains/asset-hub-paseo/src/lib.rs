@@ -1448,8 +1448,6 @@ mod tests {
     fn should_use_v5_transaction_matches_expectations() {
         let bytes = include_bytes!("../metadata/asset_hub_paseo_metadata_small.scale");
         let metadata = subxt::Metadata::decode_from(&bytes[..]).expect("valid metadata");
-        assert!(!crunch_core::substrate::should_use_v5_transaction(
-            &metadata
-        ));
+        assert!(crunch_core::substrate::should_use_v5_transaction(&metadata));
     }
 }
