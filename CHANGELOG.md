@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0] - 2025-12-27
+- update polkadot, kusama and westend chain specs (lightSyncState)
+- relay-chain-polkadot/2008000 (updated)
+- asset-hub-polkadot/2008000 (updated)
+- people-polkadot/2008000 (updated)
+
 ## [0.48.0] - 2025-12-24
 - update polkadot, kusama and westend chain specs (lightSyncState)
 - relay-chain-kusama/2008000 (updated)
